@@ -200,7 +200,7 @@ const FlowerGame: React.FC = () => {
   };
 
   return (
-    <div className="flex gap-6 items-start mx-auto relative" style={{ width: 'fit-content', zIndex: 1 }}>
+    <div className="flex gap-6 items-start mx-auto relative pt-8" style={{ width: 'fit-content', zIndex: 1 }}>
       {hasWon && <WinStreaks />}
       <div className="flex flex-col gap-3">
         <div
@@ -213,7 +213,7 @@ const FlowerGame: React.FC = () => {
           onLostPointerCapture={stopPouring}
           onContextMenu={e => e.preventDefault()}
         >
-          <div ref={containerRef} className="border border-gray-300" />
+          <div ref={containerRef} className="bg-white" style={{ border: '4px solid #000', boxShadow: '6px 6px 0 rgba(0,0,0,0.18)', lineHeight: 0 }} />
 
           {hasWon && flowerName && (
             <div
