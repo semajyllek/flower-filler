@@ -201,7 +201,7 @@ const FlowerGame: React.FC = () => {
 
   return (
     <div className="flex gap-6 items-start mx-auto relative pt-8" style={{ width: 'fit-content', zIndex: 1 }}>
-      {hasWon && <WinStreaks />}
+      {hasWon && <WinStreaks colors={drops.current.map(d => d.color.toString('#rrggbb'))} />}
       <div className="flex flex-col gap-3">
         <div
           className="relative select-none"

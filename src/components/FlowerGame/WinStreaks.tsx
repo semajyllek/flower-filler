@@ -1,10 +1,16 @@
 import React, { useMemo } from 'react';
 
-// Celebration behind the game: green bars streaming diagonally up and to the right
-// across the page, 1-5 mm thick. Rendered only while the round is won.
+// Celebration behind the game: bars in the colours of the drops you poured, streaming
+// diagonally up and to the right across the page, 1-5 mm thick. Rendered only while won.
 const BAR_COUNT = 120;
 
-const WinStreaks: React.FC = () => {
+// same range as the droplets (P5Renderer.createRandomColor), for when no colours are given
+const randomDropColour = () => {
+  const c = () => Math.round(100 + Math.random() * 155);
+  return `rgb(${c()}, ${c()}, ${c()})`;
+};
+
+const WinStreaks: React.FC<{ colors?: string[] }> = ({ colors = [] }) => {
   const bars = useMemo(
     () =>
       Array.from({ length: BAR_COUNT }, () => ({
@@ -13,9 +19,10 @@ const WinStreaks: React.FC = () => {
         length: 80 + Math.random() * 320,         // px
         duration: 6 + Math.random() * 8,          // s per pass
         delay: -Math.random() * 14,               // s, negative so the stream is already flowing
-        opacity: 0.45 + Math.random() * 0.55,
+        opacity: 0.6 + Math.random() * 0.4,
+        color: colors.length ? colors[Math.floor(Math.random() * colors.length)] : randomDropColour(),
       })),
-    []
+    []  // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   return (
@@ -30,6 +37,7 @@ const WinStreaks: React.FC = () => {
               height: `${b.thickness}mm`,
               width: b.length,
               opacity: b.opacity,
+              background: b.color,
               animationDuration: `${b.duration}s`,
               animationDelay: `${b.delay}s`,
             }}
