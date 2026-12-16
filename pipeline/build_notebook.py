@@ -247,27 +247,32 @@ sam2.save_pretrained(f'{WORK}/sam2_flower'); proc.save_pretrained(f'{WORK}/sam2_
 
 md("""
 ### Use it on iNaturalist / PlantNet boxes
-Provide `boxes.csv` with columns `id,image,x0,y0,x1,y1` (pixel xyxy; `image` = local path or URL). Each box goes to the
+Optional. Put `boxes.csv` in your Drive `flower_work` folder, with columns `id,image,x0,y0,x1,y1` (pixel xyxy; `image` = local path or URL). Each box goes to the
 fine-tuned SAM 2.1 mask, then through the same BiRefNet-agreement and shape gates. Append the results to the review/export flow above.
 """)
 
 code("""
 import requests, io
-models.sam2_id, models._s2 = f'{WORK}/sam2_flower', None      # swap in the fine-tuned box model
-bx = pd.read_csv('boxes.csv')
-os.makedirs(f'{WORK}/box_masks', exist_ok=True)
-box_rows = []
-for r in bx.itertuples():
-    img = Image.open(io.BytesIO(requests.get(r.image, timeout=30).content) if str(r.image).startswith('http')
-                     else r.image).convert('RGB')
-    (m,), (s,) = models.box_masks(img, [[r.x0, r.y0, r.x1, r.y1]])
-    m = fl.clean_mask(m)
-    if not m.any(): continue
-    q = fl.score_candidate(m, s, fg_mask=models.fg_crop(img, fl.bbox(m)))
-    if not q['fails']:
-        Image.fromarray(m.astype(np.uint8) * 255).save(f'{WORK}/box_masks/{r.id}.png')
-    box_rows.append(dict(id=r.id, accepted=not q['fails'], **q))
-print(pd.DataFrame(box_rows).accepted.mean())
+BOXES = f'{WORK}/boxes.csv'
+if not os.path.exists(BOXES):
+    print(f'No {BOXES}: skipping box prompts (optional).')
+else:
+    import requests, io
+    models.sam2_id, models._s2 = f'{WORK}/sam2_flower', None      # swap in the fine-tuned box model
+    bx = pd.read_csv(BOXES)
+    os.makedirs(f'{WORK}/box_masks', exist_ok=True)
+    box_rows = []
+    for r in bx.itertuples():
+        img = Image.open(io.BytesIO(requests.get(r.image, timeout=30).content) if str(r.image).startswith('http')
+                         else r.image).convert('RGB')
+        (m,), (s,) = models.box_masks(img, [[r.x0, r.y0, r.x1, r.y1]])
+        m = fl.clean_mask(m)
+        if not m.any(): continue
+        q = fl.score_candidate(m, s, fg_mask=models.fg_crop(img, fl.bbox(m)))
+        if not q['fails']:
+            Image.fromarray(m.astype(np.uint8) * 255).save(f'{WORK}/box_masks/{r.id}.png')
+        box_rows.append(dict(id=r.id, accepted=not q['fails'], **q))
+    print(pd.DataFrame(box_rows).accepted.mean())
 """)
 
 nb = dict(nbformat=4, nbformat_minor=5, cells=cells,
