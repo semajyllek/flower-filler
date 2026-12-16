@@ -1,3 +1,10 @@
+/* Chopin Script (1001Fonts free-for-commercial-use licence, see assets/fonts); file used unmodified */
+@font-face {
+  font-family: 'Chopin Script';
+  src: url('./assets/fonts/ChopinScript.ttf') format('truetype');
+  font-display: swap;
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',

@@ -219,11 +219,11 @@ const FlowerGame: React.FC = () => {
           <div
             className="absolute pointer-events-none flower-name"
             style={{ left: (outlineData ? photoRect(outlineData)[0] : 0) + 20,
-                     top: (outlineData ? photoRect(outlineData)[1] : 0) + 10, fontFamily: "'Cormorant Garamond', serif", fontStyle: 'italic', fontWeight: 500,
-                     fontSize: 46, letterSpacing: '0.01em', color: '#fff',
+                     top: (outlineData ? photoRect(outlineData)[1] : 0) + 10,
+                     fontFamily: "'Chopin Script', cursive", fontSize: 52, color: '#fff',
                      textShadow: '0 1px 4px rgba(0,0,0,0.65)' }}
           >
-            {flowerName.toLowerCase()}
+            {flowerName.replace(/(^|[\s-])(\w)/g, (_, sep, c) => sep + c.toUpperCase())}
           </div>
         )}
 
