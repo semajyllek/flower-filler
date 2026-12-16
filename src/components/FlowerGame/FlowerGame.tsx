@@ -10,6 +10,13 @@ const POUR_DELAY_MS = 250;     // hold this long before the stream starts
 const POUR_INTERVAL_MS = 90;   // then one drop every this many ms
 const GUESS_BOOST = 2;         // naming the flower pours this many times faster
 
+// Personal best times, kept in this browser: per species when the name is known, else per flower.
+const BEST_KEY = 'sticky-flower-filler-best';
+const readBests = (): Record<string, number> => {
+  try { return JSON.parse(localStorage.getItem(BEST_KEY) || '{}'); } catch { return {}; }
+};
+const fmtTime = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+
 const normalize = (s: string) => s.toLowerCase().trim().replace(/\s+/g, ' ');
 
 const WIN_PERCENTAGE = 90;
@@ -27,6 +34,11 @@ const FlowerGame: React.FC = () => {
   const [flowerName, setFlowerName] = useState<string | undefined>(undefined);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [guess, setGuess] = useState('');
+  const [flowerId, setFlowerId] = useState('');
+  const startTime = useRef<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [best, setBest] = useState<number | undefined>(undefined);
+  const [newBest, setNewBest] = useState(false);
   const [guessState, setGuessState] = useState<'none' | 'wrong' | 'right'>('none');
 
   const getRandomDropletSize = () => {
@@ -42,6 +54,11 @@ const FlowerGame: React.FC = () => {
       setOriginalImageUrl(flower.imageUrl);
       setMaskUrl(flower.maskUrl);
       setFlowerName(flower.name);
+      setFlowerId(flower.id);
+      startTime.current = null;
+      setElapsed(0);
+      setNewBest(false);
+      setBest(readBests()[flower.name || flower.id]);
       setGuess('');
       setGuessState('none');
       setOutlineData(flower.outline);
@@ -116,6 +133,7 @@ const FlowerGame: React.FC = () => {
 
   const dropDroplet = () => {
     if (!outlineData || !rendererRef.current || hasWon) return;
+    if (startTime.current === null) startTime.current = performance.now();   // the clock starts with the first drop
     const [x, y] = pointer.current;
     const outside = !isPointInsidePolygon(x, y, outlineData.vertices);
     drops.current.push(createDroplet([x, y], outside));
@@ -145,6 +163,28 @@ const FlowerGame: React.FC = () => {
   useEffect(() => {
     if (hasWon) stopPouring();
   }, [hasWon]);
+
+  // Timer: ticks while playing, stops on the win and records a personal best.
+  useEffect(() => {
+    if (hasWon) {
+      if (startTime.current === null) return;
+      const time = performance.now() - startTime.current;
+      setElapsed(time);
+      const key = flowerName || flowerId;
+      const bests = readBests();
+      if (bests[key] === undefined || time < bests[key]) {
+        setNewBest(bests[key] !== undefined);   // only when beating an earlier time
+        bests[key] = time;
+        try { localStorage.setItem(BEST_KEY, JSON.stringify(bests)); } catch { /* private mode */ }
+      }
+      setBest(bests[key]);
+      return;
+    }
+    const t = setInterval(() => {
+      if (startTime.current !== null) setElapsed(performance.now() - startTime.current);
+    }, 100);
+    return () => clearInterval(t);
+  }, [hasWon]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => stopPouring, []);
 
   const submitGuess = (e: React.FormEvent) => {
@@ -207,6 +247,17 @@ const FlowerGame: React.FC = () => {
                 <span>FILL PCT...</span>
                 <span>{fillPercentage}%</span>
               </div>
+              <div className="flex justify-between">
+                <span>TIME</span>
+                <span>{fmtTime(elapsed)}</span>
+              </div>
+              {best !== undefined && (
+                <div className="flex justify-between">
+                  <span>BEST</span>
+                  <span>{fmtTime(best)}</span>
+                </div>
+              )}
+              {hasWon && newBest && <div className="text-right" style={{ color: '#16a34a' }}>NEW BEST!</div>}
             </div>
           </div>
         </div>

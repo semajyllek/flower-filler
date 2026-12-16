@@ -13,6 +13,7 @@ export interface FlowerAssets {
   imageUrl: string;       // v2: 800x600 reveal pre-aligned with the outline
   maskUrl?: string;       // v2 only: 800x600 flower mask in the same pixel space
   name?: string;          // v2 only: common name of the species
+  id: string;             // stable id of this flower, e.g. v2/00000123
 }
 
 // v2 (pipeline/flower_outlines.ipynb) has a manifest; until it exists, use the v1 files.
@@ -48,11 +49,13 @@ export const fetchRandomFlower = async (): Promise<FlowerAssets> => {
       imageUrl: `${V2_BASE}/reveals/flower_${k}.jpg`,
       maskUrl: `${V2_BASE}/masks/flower_${k}.png`,
       name: flowerName(v2.items?.[n]?.cls),
+      id: `v2/${k}`,
     };
   }
   const k = pad(Math.floor(Math.random() * V1_COUNT));
   return {
     outline: await fetchJson(`${V1_BASE}/processed_outlines/flower_${k}.json`),
     imageUrl: `${V1_BASE}/originals/flower_original_${k}.png`,
+    id: `v1/${k}`,
   };
 };
