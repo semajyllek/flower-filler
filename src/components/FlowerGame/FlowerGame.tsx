@@ -3,8 +3,8 @@ import p5 from 'p5';
 import { Droplet, OutlineData } from './types';
 import { P5Renderer } from './P5Renderer';
 import { calculateFillPercentage } from './physics/utils/calculations';
+import { fetchRandomFlower } from './flowerSource';
 
-const FLOWER_COUNT = 500;
 const WIN_PERCENTAGE = 90;
 
 const FlowerGame: React.FC = () => {
@@ -17,6 +17,7 @@ const FlowerGame: React.FC = () => {
   const [fillPercentage, setFillPercentage] = useState<number>(0);
   const [hasWon, setHasWon] = useState(false);
   const [originalImageUrl, setOriginalImageUrl] = useState<string>('');
+  const [maskUrl, setMaskUrl] = useState<string | undefined>(undefined);
   const [isDarkMode, setIsDarkMode] = useState(false);
 
   const getRandomDropletSize = () => {
@@ -26,27 +27,20 @@ const FlowerGame: React.FC = () => {
     return Math.random() * 3 + 12;
   };
 
-  useEffect(() => {
-    const fetchOutlineData = async () => {
-      try {
-        const randomFlowerNumber = Math.floor(Math.random() * FLOWER_COUNT);
-        const paddedNum = String(randomFlowerNumber).padStart(8, '0');
-        
-        const outlineUrl = `https://flower-filler-bucket.s3.us-west-2.amazonaws.com/flower_dataset/processed_outlines/flower_${paddedNum}.json`;
-        const imageUrl = `https://flower-filler-bucket.s3.us-west-2.amazonaws.com/flower_dataset/originals/flower_original_${paddedNum}.png`;
-        
-        setOriginalImageUrl(imageUrl);
-        
-        const response = await fetch(outlineUrl);
-        const dataStr = await response.text();
-        const data = JSON.parse(dataStr.trim().replace(/%$/, ''));
-        setOutlineData(data);
-      } catch (error) {
-        console.error('Error fetching outline data:', error);
-      }
-    };
+  const loadFlower = async () => {
+    try {
+      const flower = await fetchRandomFlower();
+      setOriginalImageUrl(flower.imageUrl);
+      setMaskUrl(flower.maskUrl);
+      setSelectedSpout(0);
+      setOutlineData(flower.outline);
+    } catch (error) {
+      console.error('Error fetching flower:', error);
+    }
+  };
 
-    fetchOutlineData();
+  useEffect(() => {
+    loadFlower();
   }, []);
 
   useEffect(() => {
@@ -58,7 +52,7 @@ const FlowerGame: React.FC = () => {
         rendererRef.current = new P5Renderer(p, outlineData, drops.current, selectedSpout);
         rendererRef.current.setDarkMode(isDarkMode);
         if (originalImageUrl) {
-          rendererRef.current.loadImage(originalImageUrl);
+          rendererRef.current.loadImage(originalImageUrl, maskUrl);
         }
       };
 
@@ -82,7 +76,7 @@ const FlowerGame: React.FC = () => {
 
     const p5instance = new p5(sketch, containerRef.current);
     return () => p5instance.remove();
-  }, [outlineData, selectedSpout, hasWon, originalImageUrl, isDarkMode]);
+  }, [outlineData, selectedSpout, hasWon, originalImageUrl, maskUrl, isDarkMode]);
 
   const createDroplet = (spoutPoint: [number, number]): Droplet => ({
     x: spoutPoint[0],
@@ -115,24 +109,7 @@ const FlowerGame: React.FC = () => {
     drops.current = [];
     setFillPercentage(0);
     setHasWon(false);
-    
-    const randomFlowerNumber = Math.floor(Math.random() * FLOWER_COUNT);
-    const paddedNum = String(randomFlowerNumber).padStart(8, '0');
-    
-    const newOutlineUrl = `https://flower-filler-bucket.s3.us-west-2.amazonaws.com/flower_dataset/processed_outlines/flower_${paddedNum}.json`;
-    const newImageUrl = `https://flower-filler-bucket.s3.us-west-2.amazonaws.com/flower_dataset/originals/flower_original_${paddedNum}.png`;
-    
-    setOriginalImageUrl(newImageUrl);
-    
-    fetch(newOutlineUrl)
-      .then(response => response.text())
-      .then(dataStr => {
-        const data = JSON.parse(dataStr.trim().replace(/%$/, ''));
-        setOutlineData(data);
-      })
-      .catch(error => {
-        console.error('Error fetching new outline data:', error);
-      });
+    loadFlower();
   };
 
   return (
@@ -141,7 +118,7 @@ const FlowerGame: React.FC = () => {
         <div ref={containerRef} className="border border-gray-300" />
         
         {hasWon && (
-          <div className="absolute inset-0 flex items-start justify-center pt-32 pointer-events-none">
+          <div className="absolute inset-0 flex items-end justify-center pb-4 pointer-events-none">
             <span className="text-8xl font-bold transform rotate-[-5deg]" style={{ color: '#42ff33' }}>
               YOU WIN!
             </span>
