@@ -11,7 +11,6 @@ const V1_COUNT = 500;
 export interface FlowerAssets {
   outline: OutlineData;
   imageUrl: string;       // v2: 800x600 reveal pre-aligned with the outline
-  maskUrl?: string;       // v2 only: 800x600 flower mask in the same pixel space
   name?: string;          // v2 only: common name of the species
   id: string;             // stable id of this flower, e.g. v2/00000123
 }
@@ -47,7 +46,6 @@ export const fetchRandomFlower = async (): Promise<FlowerAssets> => {
     return {
       outline: await fetchJson(`${V2_BASE}/outlines/flower_${k}.json`),
       imageUrl: `${V2_BASE}/reveals/flower_${k}.jpg`,
-      maskUrl: `${V2_BASE}/masks/flower_${k}.png`,
       name: flowerName(v2.items?.[n]?.cls),
       id: `v2/${k}`,
     };

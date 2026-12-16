@@ -158,7 +158,7 @@ import shutil
 EXPORT = f'{WORK}/export'
 OUT = f'{EXPORT}/v2'
 shutil.rmtree(OUT, ignore_errors=True)
-for d in ('outlines', 'reveals', 'masks'):
+for d in ('outlines', 'reveals'):   # the game no longer uses masks
     os.makedirs(f'{OUT}/{d}')
 
 manifest = []
@@ -168,12 +168,11 @@ for n, r in enumerate(final.itertuples()):
     rec = fl.export_record(img, m)
     if rec is None:
         continue
-    data, reveal, cmask = rec
+    data, reveal, _ = rec
     k = f'{len(manifest):08d}'
     with open(f'{OUT}/outlines/flower_{k}.json', 'w') as f:
         json.dump(data, f)
     reveal.save(f'{OUT}/reveals/flower_{k}.jpg', 'JPEG', quality=85)
-    cmask.convert('L').save(f'{OUT}/masks/flower_{k}.png', optimize=True)
     manifest.append(dict(index=k, source=f'oxford102/{r.id}', cls=int(r.cls), score=round(r.score, 4)))
     if n % 200 == 0: print(n)
 with open(f'{OUT}/manifest.json', 'w') as f:
