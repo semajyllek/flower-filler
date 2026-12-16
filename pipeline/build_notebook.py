@@ -37,8 +37,10 @@ print(torch.cuda.get_device_name(0))
 os.environ['HF_TOKEN'] = userdata.get('HF_TOKEN')
 
 DATA = '/content/data'           # Oxford-102 photos + segmentations (~550 MB)
-WORK = '/content/work'           # per-image results; point at Drive to survive disconnects:
-# from google.colab import drive; drive.mount('/content/drive'); WORK = '/content/drive/MyDrive/flower_work'
+from google.colab import drive
+drive.mount('/content/drive')
+WORK = '/content/drive/MyDrive/flower_work'   # results, masks, fine-tuned model: survive disconnects
+os.makedirs(WORK, exist_ok=True)
 BUCKET, PREFIX = 'flower-filler-bucket', 'flower_dataset/v2'
 DETECTOR = 'sam3'                # or 'gdino' if SAM 3 access isn't granted / misbehaves
 MAX_PER_SPECIES = 60             # keep variety: cap accepted flowers per Oxford class
