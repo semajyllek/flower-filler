@@ -2,9 +2,18 @@ import p5 from 'p5';
 import { Droplet, OutlineData } from './types';
 import { handleDropletCollision, handleWallCollision, applyPhysics } from './physics';
 
+// Where the photo itself sits on the canvas (v2 reveals are padded out to 800x600;
+// only the photo is shown, not the padding). -> [x, y, w, h]
+export const photoRect = (o: OutlineData): [number, number, number, number] => {
+  const { imageTransform: t, originalWidth: w, originalHeight: h } = o;
+  if (!t || !w || !h) return [0, 0, 800, 600];
+  const x0 = Math.max(0, Math.round(t.tx)), y0 = Math.max(0, Math.round(t.ty));
+  const x1 = Math.min(800, Math.round(t.tx + w * t.scale)), y1 = Math.min(600, Math.round(t.ty + h * t.scale));
+  return [x0, y0, x1 - x0, y1 - y0];
+};
+
 export class P5Renderer {
   private backgroundImage: p5.Image | null = null;
-  private flowerCutout: p5.Image | null = null;   // v2: photo with alpha = flower mask
   private imageLoadedAt = 0;
   private winTime = 0;
   private lastUpdateTime: number;
@@ -19,32 +28,11 @@ export class P5Renderer {
     this.lastUpdateTime = p.millis();
   }
 
-  loadImage(imageUrl: string, maskUrl?: string) {
+  loadImage(imageUrl: string) {
     this.p.loadImage(imageUrl, (img) => {
       this.backgroundImage = img;
       this.imageLoadedAt = this.p.millis();
-      if (maskUrl) {
-        this.p.loadImage(maskUrl, (mask) => {
-          this.flowerCutout = this.makeCutout(img, mask);
-        });
-      }
     });
-  }
-
-  // The mask PNG is greyscale with no alpha, so copy its brightness into the photo's alpha.
-  private makeCutout(img: p5.Image, mask: p5.Image): p5.Image {
-    const w = 800, h = 600;
-    const out = this.p.createImage(w, h);
-    out.copy(img, 0, 0, img.width, img.height, 0, 0, w, h);
-    const m = this.p.createImage(w, h);
-    m.copy(mask, 0, 0, mask.width, mask.height, 0, 0, w, h);
-    out.loadPixels();
-    m.loadPixels();
-    for (let i = 0; i < out.pixels.length; i += 4) {
-      out.pixels[i + 3] = m.pixels[i];
-    }
-    out.updatePixels();
-    return out;
   }
 
   setWinState(hasWon: boolean) {
@@ -73,12 +61,21 @@ export class P5Renderer {
   }
 
   private drawOutline(reveal = 0) {
-    // the outline fades back once the photo is in
+    if (reveal > 0) {
+      // over the photo: a bright outline with a dark edge so it reads on any colour
+      this.traceOutline(this.p.color(0, 0, 0, 140 * reveal), 6);
+      this.traceOutline(this.p.color(66, 255, 51, 255 * reveal), 3);
+      if (reveal >= 1) return;
+    }
     const strokeColor = this.isDarkMode ? 255 : 0;
-    this.p.stroke(strokeColor, 255 * (1 - 0.7 * reveal));
-    this.p.strokeWeight(2);
+    this.traceOutline(this.p.color(strokeColor, 255 * (1 - reveal)), 2);
+  }
+
+  private traceOutline(c: p5.Color, weight: number) {
+    this.p.stroke(c);
+    this.p.strokeWeight(weight);
+    this.p.strokeJoin(this.p.ROUND);
     this.p.noFill();
-    
     this.p.beginShape();
     for (let vertex of this.outlineData.vertices) {
       this.p.vertex(vertex[0], vertex[1]);
@@ -90,20 +87,13 @@ export class P5Renderer {
     // Clear background
     this.p.background(this.isDarkMode ? 0 : 240);
 
-    // On a win, fade the photo in. With a v2 mask the surroundings stay a little softer
-    // than the flower, so the match with the outline is clear without hiding the photo.
+    // On a win, fade the whole photo in, untouched.
     const reveal = this.revealProgress();
     if (this.hasWon && this.backgroundImage) {
+      const [x, y, w, h] = photoRect(this.outlineData);
       this.p.push();
-      if (this.flowerCutout) {
-        this.p.tint(255, 255 * reveal * 0.8);
-        this.p.image(this.backgroundImage, 0, 0, 800, 600);
-        this.p.tint(255, 255 * reveal);
-        this.p.image(this.flowerCutout, 0, 0, 800, 600);
-      } else {
-        this.p.tint(255, 255 * reveal);
-        this.p.image(this.backgroundImage, 0, 0, 800, 600);
-      }
+      this.p.tint(255, 255 * reveal);
+      this.p.image(this.backgroundImage, x, y, w, h, x, y, w, h);
       this.p.pop();
     }
 

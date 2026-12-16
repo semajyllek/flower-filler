@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import p5 from 'p5';
 import { Droplet, OutlineData } from './types';
-import { P5Renderer } from './P5Renderer';
+import { P5Renderer, photoRect } from './P5Renderer';
 import { calculateFillPercentage } from './physics/utils/calculations';
 import { isPointInsidePolygon } from './physics/utils/polygon';
 import { fetchRandomFlower } from './flowerSource';
+import WinStreaks from './WinStreaks';
 
 const POUR_DELAY_MS = 250;     // hold this long before the stream starts
 const POUR_INTERVAL_MS = 90;   // then one drop every this many ms
@@ -30,7 +31,6 @@ const FlowerGame: React.FC = () => {
   const [fillPercentage, setFillPercentage] = useState<number>(0);
   const [hasWon, setHasWon] = useState(false);
   const [originalImageUrl, setOriginalImageUrl] = useState<string>('');
-  const [maskUrl, setMaskUrl] = useState<string | undefined>(undefined);
   const [flowerName, setFlowerName] = useState<string | undefined>(undefined);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [guess, setGuess] = useState('');
@@ -52,7 +52,6 @@ const FlowerGame: React.FC = () => {
     try {
       const flower = await fetchRandomFlower();
       setOriginalImageUrl(flower.imageUrl);
-      setMaskUrl(flower.maskUrl);
       setFlowerName(flower.name);
       setFlowerId(flower.id);
       startTime.current = null;
@@ -80,7 +79,7 @@ const FlowerGame: React.FC = () => {
         rendererRef.current = new P5Renderer(p, outlineData, drops.current);
         rendererRef.current.setDarkMode(isDarkMode);
         if (originalImageUrl) {
-          rendererRef.current.loadImage(originalImageUrl, maskUrl);
+          rendererRef.current.loadImage(originalImageUrl);
         }
       };
 
@@ -104,7 +103,7 @@ const FlowerGame: React.FC = () => {
 
     const p5instance = new p5(sketch, containerRef.current);
     return () => p5instance.remove();
-  }, [outlineData, hasWon, originalImageUrl, maskUrl, isDarkMode]);
+  }, [outlineData, hasWon, originalImageUrl, isDarkMode]);
 
   const createDroplet = ([x, y]: [number, number], outside: boolean): Droplet => ({
     x,
@@ -201,7 +200,8 @@ const FlowerGame: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-4 mx-auto" style={{ width: 'fit-content' }}>
+    <div className="flex flex-col gap-4 mx-auto relative" style={{ width: 'fit-content', zIndex: 1 }}>
+      {hasWon && <WinStreaks />}
       <div
         className="relative select-none"
         style={{ touchAction: 'none', cursor: hasWon ? 'default' : 'crosshair' }}
@@ -214,18 +214,12 @@ const FlowerGame: React.FC = () => {
       >
         <div ref={containerRef} className="border border-gray-300" />
         
-        {hasWon && (
-          <div className="absolute inset-0 flex items-end justify-center pb-4 pointer-events-none">
-            <span className="text-8xl font-bold transform rotate-[-5deg]" style={{ color: '#42ff33' }}>
-              YOU WIN!
-            </span>
-          </div>
-        )}
         
         {hasWon && flowerName && (
           <div
-            className="absolute top-3 left-5 pointer-events-none flower-name"
-            style={{ fontFamily: "'Cormorant Garamond', serif", fontStyle: 'italic', fontWeight: 500,
+            className="absolute pointer-events-none flower-name"
+            style={{ left: (outlineData ? photoRect(outlineData)[0] : 0) + 20,
+                     top: (outlineData ? photoRect(outlineData)[1] : 0) + 10, fontFamily: "'Cormorant Garamond', serif", fontStyle: 'italic', fontWeight: 500,
                      fontSize: 46, letterSpacing: '0.01em', color: '#fff',
                      textShadow: '0 1px 4px rgba(0,0,0,0.65)' }}
           >
