@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 
 // Celebration behind the game: green bars streaming diagonally up and to the right
 // across the page, 1-5 mm thick. Rendered only while the round is won.
-const BAR_COUNT = 46;
+const BAR_COUNT = 120;
 
 const WinStreaks: React.FC = () => {
   const bars = useMemo(
@@ -11,8 +11,8 @@ const WinStreaks: React.FC = () => {
         top: Math.random() * 100,                 // % across the (rotated) band
         thickness: 1 + Math.random() * 4,         // mm
         length: 80 + Math.random() * 320,         // px
-        duration: 2.2 + Math.random() * 3.3,      // s per pass
-        delay: -Math.random() * 6,                // s, negative so the stream is already flowing
+        duration: 6 + Math.random() * 8,          // s per pass
+        delay: -Math.random() * 14,               // s, negative so the stream is already flowing
         opacity: 0.45 + Math.random() * 0.55,
       })),
     []

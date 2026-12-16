@@ -200,66 +200,34 @@ const FlowerGame: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-4 mx-auto relative" style={{ width: 'fit-content', zIndex: 1 }}>
+    <div className="flex gap-6 items-start mx-auto relative" style={{ width: 'fit-content', zIndex: 1 }}>
       {hasWon && <WinStreaks />}
-      <div
-        className="relative select-none"
-        style={{ touchAction: 'none', cursor: hasWon ? 'default' : 'crosshair' }}
-        onPointerDown={startPouring}
-        onPointerMove={toCanvas}
-        onPointerUp={stopPouring}
-        onPointerCancel={stopPouring}
-        onLostPointerCapture={stopPouring}
-        onContextMenu={e => e.preventDefault()}
-      >
-        <div ref={containerRef} className="border border-gray-300" />
-        
-        
-        {hasWon && flowerName && (
-          <div
-            className="absolute pointer-events-none flower-name"
-            style={{ left: (outlineData ? photoRect(outlineData)[0] : 0) + 20,
-                     top: (outlineData ? photoRect(outlineData)[1] : 0) + 10,
-                     fontFamily: "'Chopin Script', cursive", fontSize: 52, color: '#fff',
-                     textShadow: '0 1px 4px rgba(0,0,0,0.65)' }}
-          >
-            {flowerName.replace(/(^|[\s-])(\w)/g, (_, sep, c) => sep + c.toUpperCase())}
-          </div>
-        )}
-
-        <div className={`absolute top-4 right-4 pointer-events-none font-mono text-lg ${isDarkMode ? 'text-white' : 'text-black'}`}>
-          <div className="flex items-center gap-2">
-            <div className="flex flex-col">
-              <div className={`border-2 ${isDarkMode ? 'border-white' : 'border-black'} p-1`}>
-                <div className={`w-48 h-5 border-2 ${isDarkMode ? 'border-white' : 'border-black'}`}>
-                  <div 
-                    className={`h-full ${isDarkMode ? 'bg-white' : 'bg-black'} transition-all duration-300`}
-                    style={{ width: `${fillPercentage}%` }}
-                  />
-                </div>
-              </div>
-              <div className="flex justify-between mt-1">
-                <span>FILL PCT...</span>
-                <span>{fillPercentage}%</span>
-              </div>
-              <div className="flex justify-between">
-                <span>TIME</span>
-                <span>{fmtTime(elapsed)}</span>
-              </div>
-              {best !== undefined && (
-                <div className="flex justify-between">
-                  <span>BEST</span>
-                  <span>{fmtTime(best)}</span>
-                </div>
-              )}
-              {hasWon && newBest && <div className="text-right" style={{ color: '#16a34a' }}>NEW BEST!</div>}
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div className="flex flex-col gap-3">
-        {flowerName && hasWon && <div style={{ height: 43 }} />}
+        <div
+          className="relative select-none"
+          style={{ touchAction: 'none', cursor: hasWon ? 'default' : 'crosshair' }}
+          onPointerDown={startPouring}
+          onPointerMove={toCanvas}
+          onPointerUp={stopPouring}
+          onPointerCancel={stopPouring}
+          onLostPointerCapture={stopPouring}
+          onContextMenu={e => e.preventDefault()}
+        >
+          <div ref={containerRef} className="border border-gray-300" />
+
+          {hasWon && flowerName && (
+            <div
+              className="absolute pointer-events-none flower-name"
+              style={{ left: (outlineData ? photoRect(outlineData)[0] : 0) + 20,
+                       top: (outlineData ? photoRect(outlineData)[1] : 0) + 10,
+                       fontFamily: "'Chopin Script', cursive", fontSize: 52, color: '#fff',
+                       textShadow: '0 1px 4px rgba(0,0,0,0.65)' }}
+            >
+              {flowerName.replace(/(^|[\s-])(\w)/g, (_, sep, c) => sep + c.toUpperCase())}
+            </div>
+          )}
+        </div>
+
         {flowerName && !hasWon && (
           guessState === 'right' ? (
             <div className="font-mono flex items-center" style={{ color: '#16a34a', height: 43 }}>
@@ -277,24 +245,49 @@ const FlowerGame: React.FC = () => {
               />
               <button
                 type="submit"
-                className={`px-4 py-2 border-2 hover:bg-gray-100 ${guessState === 'wrong' ? 'border-red-500 text-red-600' : 'border-black'}`}
+                className={`px-4 py-2 border-2 bg-white hover:bg-gray-100 ${guessState === 'wrong' ? 'border-red-500 text-red-600' : 'border-black'}`}
               >
                 {guessState === 'wrong' ? 'NOPE' : 'GUESS'}
               </button>
             </form>
           )
         )}
+      </div>
 
-        <div className="flex gap-4 justify-end">
+      <div className="flex flex-col gap-4 font-mono text-lg text-black" style={{ width: 216 }}>
+        <div className="bg-white border-2 border-black p-3">
+          <div className="border-2 border-black p-1">
+            <div className="h-5 border-2 border-black">
+              <div className="h-full bg-black transition-all duration-300" style={{ width: `${fillPercentage}%` }} />
+            </div>
+          </div>
+          <div className="flex justify-between mt-2">
+            <span>FILL PCT...</span>
+            <span>{fillPercentage}%</span>
+          </div>
+          <div className="flex justify-between">
+            <span>TIME</span>
+            <span>{fmtTime(elapsed)}</span>
+          </div>
+          {best !== undefined && (
+            <div className="flex justify-between">
+              <span>BEST</span>
+              <span>{fmtTime(best)}</span>
+            </div>
+          )}
+          {hasWon && newBest && <div className="text-right" style={{ color: '#16a34a' }}>NEW BEST!</div>}
+        </div>
+
+        <div className="flex gap-3">
           <button
             onClick={resetGame}
-            className="px-4 py-2 font-mono border-2 border-black hover:bg-gray-100"
+            className="px-3 py-2 text-base whitespace-nowrap border-2 border-black bg-white hover:bg-gray-100"
           >
             RESET
           </button>
           <button
             onClick={() => setIsDarkMode(prev => !prev)}
-            className="px-4 py-2 font-mono border-2 bg-black text-white hover:bg-gray-900"
+            className="flex-1 px-3 py-2 text-base whitespace-nowrap border-2 border-black bg-black text-white hover:bg-gray-900"
           >
             DARK MODE
           </button>
