@@ -5,6 +5,9 @@ import { P5Renderer } from './P5Renderer';
 import { calculateFillPercentage } from './physics/utils/calculations';
 import { fetchRandomFlower } from './flowerSource';
 
+const POUR_DELAY_MS = 250;     // hold this long before the stream starts
+const POUR_INTERVAL_MS = 90;   // then one drop every this many ms
+
 const WIN_PERCENTAGE = 90;
 
 const FlowerGame: React.FC = () => {
@@ -99,6 +102,29 @@ const FlowerGame: React.FC = () => {
     drops.current.push(droplet);
   };
 
+  // Hold the drop button to keep pouring: one drop on press, then a steady stream.
+  const dropRef = useRef(dropDroplet);
+  dropRef.current = dropDroplet;
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopPouring = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  };
+  const startPouring = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    stopPouring();
+    dropRef.current();
+    const tick = () => {
+      dropRef.current();
+      holdTimer.current = setTimeout(tick, POUR_INTERVAL_MS);
+    };
+    holdTimer.current = setTimeout(tick, POUR_DELAY_MS);
+  };
+  useEffect(() => {
+    if (hasWon) stopPouring();
+  }, [hasWon]);
+  useEffect(() => stopPouring, []);
+
   const switchSpout = () => {
     if (outlineData && !hasWon) {
       setSelectedSpout(prev => (prev + 1) % outlineData.spoutPoints.length);
@@ -147,9 +173,15 @@ const FlowerGame: React.FC = () => {
 
       <div className="flex gap-4">
         <button
-          onClick={dropDroplet}
+          onPointerDown={startPouring}
+          onPointerUp={stopPouring}
+          onPointerCancel={stopPouring}
+          onPointerLeave={stopPouring}
+          onClick={e => { if (e.detail === 0) dropDroplet(); }}  // keyboard Enter/Space
+          onContextMenu={e => e.preventDefault()}
           disabled={hasWon}
-          className={`px-4 py-2 font-mono border-2 border-black hover:bg-gray-100 
+          style={{ touchAction: 'none' }}
+          className={`px-4 py-2 font-mono border-2 border-black hover:bg-gray-100 select-none 
           ${hasWon ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
           DROP DROPLET
