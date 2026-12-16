@@ -54,7 +54,7 @@ export class P5Renderer {
   }
 
   // 0 -> 1 over `ms` after the win (and after the photo has loaded)
-  private revealProgress(ms = 1200) {
+  private revealProgress(ms = 1800) {
     if (!this.hasWon) return 0;
     const start = Math.max(this.winTime, this.imageLoadedAt);
     return Math.min(1, Math.max(0, (this.p.millis() - start) / ms));
@@ -73,10 +73,10 @@ export class P5Renderer {
     );
   }
 
-  private drawOutline() {
-    // Ensure stroke is visible
+  private drawOutline(reveal = 0) {
+    // the outline fades back once the photo is in
     const strokeColor = this.isDarkMode ? 255 : 0;
-    this.p.stroke(strokeColor);
+    this.p.stroke(strokeColor, 255 * (1 - 0.7 * reveal));
     this.p.strokeWeight(2);
     this.p.noFill();
     
@@ -112,13 +112,13 @@ export class P5Renderer {
     // Clear background
     this.p.background(this.isDarkMode ? 0 : 240);
 
-    // On a win, fade the photo in. With a v2 mask, the surroundings stay dimmed and the
-    // flower itself is shown at full strength inside its outline, so the match is obvious.
+    // On a win, fade the photo in. With a v2 mask the surroundings stay a little softer
+    // than the flower, so the match with the outline is clear without hiding the photo.
     const reveal = this.revealProgress();
     if (this.hasWon && this.backgroundImage) {
       this.p.push();
       if (this.flowerCutout) {
-        this.p.tint(255, 255 * reveal * 0.35);
+        this.p.tint(255, 255 * reveal * 0.8);
         this.p.image(this.backgroundImage, 0, 0, 800, 600);
         this.p.tint(255, 255 * reveal);
         this.p.image(this.flowerCutout, 0, 0, 800, 600);
@@ -130,7 +130,7 @@ export class P5Renderer {
     }
 
     // Draw game elements
-    this.drawOutline();
+    this.drawOutline(reveal);
     if (!this.hasWon) this.drawSpout();
 
     // Update and draw droplets

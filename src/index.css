@@ -11,3 +11,12 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+
+/* flower name on a win: fades in after the photo */
+.flower-name {
+  animation: flower-name-in 1.2s ease-out 1s both;
+}
+@keyframes flower-name-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}

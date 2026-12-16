@@ -21,6 +21,7 @@ const FlowerGame: React.FC = () => {
   const [hasWon, setHasWon] = useState(false);
   const [originalImageUrl, setOriginalImageUrl] = useState<string>('');
   const [maskUrl, setMaskUrl] = useState<string | undefined>(undefined);
+  const [flowerName, setFlowerName] = useState<string | undefined>(undefined);
   const [isDarkMode, setIsDarkMode] = useState(false);
 
   const getRandomDropletSize = () => {
@@ -35,6 +36,7 @@ const FlowerGame: React.FC = () => {
       const flower = await fetchRandomFlower();
       setOriginalImageUrl(flower.imageUrl);
       setMaskUrl(flower.maskUrl);
+      setFlowerName(flower.name);
       setSelectedSpout(0);
       setOutlineData(flower.outline);
     } catch (error) {
@@ -151,6 +153,16 @@ const FlowerGame: React.FC = () => {
           </div>
         )}
         
+        {hasWon && flowerName && (
+          <div
+            className="absolute top-3 left-5 pointer-events-none flower-name"
+            style={{ fontFamily: "'Dancing Script', cursive", fontSize: 44, color: '#fff',
+                     textShadow: '0 1px 4px rgba(0,0,0,0.65)' }}
+          >
+            {flowerName}
+          </div>
+        )}
+
         <div className={`absolute top-4 right-4 font-mono text-lg ${isDarkMode ? 'text-white' : 'text-black'}`}>
           <div className="flex items-center gap-2">
             <div className="flex flex-col">
