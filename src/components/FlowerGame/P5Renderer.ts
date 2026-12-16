@@ -14,8 +14,7 @@ export class P5Renderer {
   constructor(
     private p: p5,
     private outlineData: OutlineData,
-    private drops: Droplet[],
-    private selectedSpout: number
+    private drops: Droplet[]
   ) {
     this.lastUpdateTime = p.millis();
   }
@@ -87,27 +86,6 @@ export class P5Renderer {
     this.p.endShape(this.p.CLOSE);
   }
 
-  private drawSpout() {
-    const strokeColor = this.isDarkMode ? 255 : 0;
-    
-    this.outlineData.spoutPoints.forEach((spout, index) => {
-      this.p.strokeWeight(2);
-      
-      if (index === this.selectedSpout) {
-        this.p.stroke(strokeColor);
-        this.p.noFill();
-        this.p.circle(spout[0], spout[1], 12);
-        
-        this.p.stroke('#42ff33');
-        this.p.circle(spout[0], spout[1], 6);
-      } else {
-        this.p.stroke(strokeColor);
-        this.p.noFill();
-        this.p.circle(spout[0], spout[1], 8);
-      }
-    });
-  }
-
   render() {
     // Clear background
     this.p.background(this.isDarkMode ? 0 : 240);
@@ -131,20 +109,27 @@ export class P5Renderer {
 
     // Draw game elements
     this.drawOutline(reveal);
-    if (!this.hasWon) this.drawSpout();
 
     // Update and draw droplets
     const currentTime = this.p.millis();
     const deltaTime = currentTime - this.lastUpdateTime;
     this.lastUpdateTime = currentTime;
 
+    // forget drops that have fallen off the canvas
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      if (this.drops[i].outside && this.drops[i].y > 650) this.drops.splice(i, 1);
+    }
+
     this.drops.forEach((droplet, index) => {
       applyPhysics(droplet, deltaTime);
 
-      for (let i = index + 1; i < this.drops.length; i++) {
-        handleDropletCollision(droplet, this.drops[i]);
+      // drops poured outside the outline just fall past it
+      if (!droplet.outside) {
+        for (let i = index + 1; i < this.drops.length; i++) {
+          if (!this.drops[i].outside) handleDropletCollision(droplet, this.drops[i]);
+        }
+        handleWallCollision(droplet, this.outlineData.vertices);
       }
-      handleWallCollision(droplet, this.outlineData.vertices);
 
       // droplets fade out as the photo fades in, so they don't cover the flower
       if (reveal >= 1) return;

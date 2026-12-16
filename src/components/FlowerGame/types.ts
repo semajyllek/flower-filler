@@ -13,6 +13,7 @@ export interface Droplet {
   settledTime: number;
   collisionCount: number;
   lastNormal?: { x: number; y: number; };
+  outside?: boolean;   // poured outside the outline: falls off the canvas, never fills
 }
 
 export interface OutlineData {

@@ -3,10 +3,14 @@ import p5 from 'p5';
 import { Droplet, OutlineData } from './types';
 import { P5Renderer } from './P5Renderer';
 import { calculateFillPercentage } from './physics/utils/calculations';
+import { isPointInsidePolygon } from './physics/utils/polygon';
 import { fetchRandomFlower } from './flowerSource';
 
 const POUR_DELAY_MS = 250;     // hold this long before the stream starts
 const POUR_INTERVAL_MS = 90;   // then one drop every this many ms
+const GUESS_BOOST = 2;         // naming the flower pours this many times faster
+
+const normalize = (s: string) => s.toLowerCase().trim().replace(/\s+/g, ' ');
 
 const WIN_PERCENTAGE = 90;
 
@@ -16,13 +20,14 @@ const FlowerGame: React.FC = () => {
   const rendererRef = useRef<P5Renderer | null>(null);
 
   const [outlineData, setOutlineData] = useState<OutlineData | null>(null);
-  const [selectedSpout, setSelectedSpout] = useState(0);
   const [fillPercentage, setFillPercentage] = useState<number>(0);
   const [hasWon, setHasWon] = useState(false);
   const [originalImageUrl, setOriginalImageUrl] = useState<string>('');
   const [maskUrl, setMaskUrl] = useState<string | undefined>(undefined);
   const [flowerName, setFlowerName] = useState<string | undefined>(undefined);
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const [guess, setGuess] = useState('');
+  const [guessState, setGuessState] = useState<'none' | 'wrong' | 'right'>('none');
 
   const getRandomDropletSize = () => {
     const rand = Math.random();
@@ -37,7 +42,8 @@ const FlowerGame: React.FC = () => {
       setOriginalImageUrl(flower.imageUrl);
       setMaskUrl(flower.maskUrl);
       setFlowerName(flower.name);
-      setSelectedSpout(0);
+      setGuess('');
+      setGuessState('none');
       setOutlineData(flower.outline);
     } catch (error) {
       console.error('Error fetching flower:', error);
@@ -54,7 +60,7 @@ const FlowerGame: React.FC = () => {
     const sketch = (p: p5) => {
       p.setup = () => {
         p.createCanvas(800, 600);
-        rendererRef.current = new P5Renderer(p, outlineData, drops.current, selectedSpout);
+        rendererRef.current = new P5Renderer(p, outlineData, drops.current);
         rendererRef.current.setDarkMode(isDarkMode);
         if (originalImageUrl) {
           rendererRef.current.loadImage(originalImageUrl, maskUrl);
@@ -81,13 +87,14 @@ const FlowerGame: React.FC = () => {
 
     const p5instance = new p5(sketch, containerRef.current);
     return () => p5instance.remove();
-  }, [outlineData, selectedSpout, hasWon, originalImageUrl, maskUrl, isDarkMode]);
+  }, [outlineData, hasWon, originalImageUrl, maskUrl, isDarkMode]);
 
-  const createDroplet = (spoutPoint: [number, number]): Droplet => ({
-    x: spoutPoint[0],
-    y: spoutPoint[1],
-    lastX: spoutPoint[0],
-    lastY: spoutPoint[1],
+  const createDroplet = ([x, y]: [number, number], outside: boolean): Droplet => ({
+    x,
+    y,
+    lastX: x,
+    lastY: y,
+    outside,
     vx: (Math.random() - 0.5) * 2,
     vy: 0,
     color: rendererRef.current!.createRandomColor(),
@@ -97,28 +104,41 @@ const FlowerGame: React.FC = () => {
     collisionCount: 0
   });
 
-  const dropDroplet = () => {
-    if (!outlineData || !rendererRef.current || hasWon) return;
-    const spout = outlineData.spoutPoints[selectedSpout];
-    const droplet = createDroplet(spout);
-    drops.current.push(droplet);
+  // Pour wherever the pointer is: inside the outline the drops fill the flower,
+  // outside they fall past it. Hold to keep pouring; naming the flower pours faster.
+  const pointer = useRef<[number, number]>([0, 0]);
+  const toCanvas = (e: React.PointerEvent) => {
+    const canvas = containerRef.current?.querySelector('canvas');
+    if (!canvas) return;
+    const r = canvas.getBoundingClientRect();
+    pointer.current = [(e.clientX - r.left) * (800 / r.width), (e.clientY - r.top) * (600 / r.height)];
   };
 
-  // Hold the drop button to keep pouring: one drop on press, then a steady stream.
+  const dropDroplet = () => {
+    if (!outlineData || !rendererRef.current || hasWon) return;
+    const [x, y] = pointer.current;
+    const outside = !isPointInsidePolygon(x, y, outlineData.vertices);
+    drops.current.push(createDroplet([x, y], outside));
+  };
+
   const dropRef = useRef(dropDroplet);
   dropRef.current = dropDroplet;
+  const boost = useRef(1);
+  boost.current = guessState === 'right' ? GUESS_BOOST : 1;
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopPouring = () => {
     if (holdTimer.current) clearTimeout(holdTimer.current);
     holdTimer.current = null;
   };
-  const startPouring = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const startPouring = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* keep pouring without capture */ }
+    toCanvas(e);
     stopPouring();
     dropRef.current();
     const tick = () => {
       dropRef.current();
-      holdTimer.current = setTimeout(tick, POUR_INTERVAL_MS);
+      holdTimer.current = setTimeout(tick, POUR_INTERVAL_MS / boost.current);
     };
     holdTimer.current = setTimeout(tick, POUR_DELAY_MS);
   };
@@ -127,10 +147,10 @@ const FlowerGame: React.FC = () => {
   }, [hasWon]);
   useEffect(() => stopPouring, []);
 
-  const switchSpout = () => {
-    if (outlineData && !hasWon) {
-      setSelectedSpout(prev => (prev + 1) % outlineData.spoutPoints.length);
-    }
+  const submitGuess = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!flowerName || !guess.trim()) return;
+    setGuessState(normalize(guess) === normalize(flowerName) ? 'right' : 'wrong');
   };
 
   const resetGame = () => {
@@ -142,7 +162,16 @@ const FlowerGame: React.FC = () => {
 
   return (
     <div className="flex flex-col items-center gap-4">
-      <div className="relative">
+      <div
+        className="relative select-none"
+        style={{ touchAction: 'none', cursor: hasWon ? 'default' : 'crosshair' }}
+        onPointerDown={startPouring}
+        onPointerMove={toCanvas}
+        onPointerUp={stopPouring}
+        onPointerCancel={stopPouring}
+        onLostPointerCapture={stopPouring}
+        onContextMenu={e => e.preventDefault()}
+      >
         <div ref={containerRef} className="border border-gray-300" />
         
         {hasWon && (
@@ -163,7 +192,7 @@ const FlowerGame: React.FC = () => {
           </div>
         )}
 
-        <div className={`absolute top-4 right-4 font-mono text-lg ${isDarkMode ? 'text-white' : 'text-black'}`}>
+        <div className={`absolute top-4 right-4 pointer-events-none font-mono text-lg ${isDarkMode ? 'text-white' : 'text-black'}`}>
           <div className="flex items-center gap-2">
             <div className="flex flex-col">
               <div className={`border-2 ${isDarkMode ? 'border-white' : 'border-black'} p-1`}>
@@ -183,29 +212,10 @@ const FlowerGame: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex gap-4">
-        <button
-          onPointerDown={startPouring}
-          onPointerUp={stopPouring}
-          onPointerCancel={stopPouring}
-          onPointerLeave={stopPouring}
-          onClick={e => { if (e.detail === 0) dropDroplet(); }}  // keyboard Enter/Space
-          onContextMenu={e => e.preventDefault()}
-          disabled={hasWon}
-          style={{ touchAction: 'none' }}
-          className={`px-4 py-2 font-mono border-2 border-black hover:bg-gray-100 select-none 
-          ${hasWon ? 'opacity-50 cursor-not-allowed' : ''}`}
-        >
-          DROP DROPLET
-        </button>
-        <button
-          onClick={switchSpout}
-          disabled={hasWon}
-          className={`px-4 py-2 font-mono border-2 border-black hover:bg-gray-100 
-          ${hasWon ? 'opacity-50 cursor-not-allowed' : ''}`}
-        >
-          SWITCH SPOUT
-        </button>
+      <div className="flex gap-4 items-center">
+        <span className={`font-mono text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+          CLICK OR HOLD INSIDE THE FLOWER TO POUR
+        </span>
         <button
           onClick={resetGame}
           className="px-4 py-2 font-mono border-2 border-black hover:bg-gray-100"
@@ -219,6 +229,27 @@ const FlowerGame: React.FC = () => {
           DARK MODE
         </button>
       </div>
+
+      {flowerName && !hasWon && (
+        guessState === 'right' ? (
+          <div className="font-mono" style={{ color: '#16a34a' }}>
+            RIGHT! POURING {GUESS_BOOST}× FASTER
+          </div>
+        ) : (
+          <form onSubmit={submitGuess} className="flex gap-2 items-center font-mono">
+            <input
+              value={guess}
+              onChange={e => { setGuess(e.target.value); setGuessState('none'); }}
+              placeholder="name this flower"
+              autoComplete="off"
+              spellCheck={false}
+              className={`px-3 py-2 border-2 ${guessState === 'wrong' ? 'border-red-500' : 'border-black'}`}
+            />
+            <button type="submit" className="px-4 py-2 border-2 border-black hover:bg-gray-100">GUESS</button>
+            {guessState === 'wrong' && <span className="text-red-600">NOPE</span>}
+          </form>
+        )
+      )}
     </div>
   );
 };
