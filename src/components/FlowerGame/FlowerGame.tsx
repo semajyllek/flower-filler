@@ -201,7 +201,7 @@ const FlowerGame: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex flex-col gap-4 mx-auto" style={{ width: 'fit-content' }}>
       <div
         className="relative select-none"
         style={{ touchAction: 'none', cursor: hasWon ? 'default' : 'crosshair' }}
@@ -225,10 +225,11 @@ const FlowerGame: React.FC = () => {
         {hasWon && flowerName && (
           <div
             className="absolute top-3 left-5 pointer-events-none flower-name"
-            style={{ fontFamily: "'Dancing Script', cursive", fontSize: 44, color: '#fff',
+            style={{ fontFamily: "'Cormorant Garamond', serif", fontStyle: 'italic', fontWeight: 500,
+                     fontSize: 46, letterSpacing: '0.01em', color: '#fff',
                      textShadow: '0 1px 4px rgba(0,0,0,0.65)' }}
           >
-            {flowerName}
+            {flowerName.toLowerCase()}
           </div>
         )}
 
@@ -263,44 +264,48 @@ const FlowerGame: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex gap-4 items-center">
-        <span className={`font-mono text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-          CLICK OR HOLD INSIDE THE FLOWER TO POUR
-        </span>
-        <button
-          onClick={resetGame}
-          className="px-4 py-2 font-mono border-2 border-black hover:bg-gray-100"
-        >
-          RESET
-        </button>
-        <button
-          onClick={() => setIsDarkMode(prev => !prev)}
-          className="px-4 py-2 font-mono border-2 bg-black text-white hover:bg-gray-900"
-        >
-          DARK MODE
-        </button>
-      </div>
+      <div className="flex flex-col gap-3">
+        {flowerName && hasWon && <div style={{ height: 43 }} />}
+        {flowerName && !hasWon && (
+          guessState === 'right' ? (
+            <div className="font-mono flex items-center" style={{ color: '#16a34a', height: 43 }}>
+              RIGHT! POURING {GUESS_BOOST}× FASTER
+            </div>
+          ) : (
+            <form onSubmit={submitGuess} className="flex gap-2 font-mono">
+              <input
+                value={guess}
+                onChange={e => { setGuess(e.target.value); setGuessState('none'); }}
+                placeholder="name this flower"
+                autoComplete="off"
+                spellCheck={false}
+                className={`flex-1 min-w-0 px-3 py-2 border-2 ${guessState === 'wrong' ? 'border-red-500' : 'border-black'}`}
+              />
+              <button
+                type="submit"
+                className={`px-4 py-2 border-2 hover:bg-gray-100 ${guessState === 'wrong' ? 'border-red-500 text-red-600' : 'border-black'}`}
+              >
+                {guessState === 'wrong' ? 'NOPE' : 'GUESS'}
+              </button>
+            </form>
+          )
+        )}
 
-      {flowerName && !hasWon && (
-        guessState === 'right' ? (
-          <div className="font-mono" style={{ color: '#16a34a' }}>
-            RIGHT! POURING {GUESS_BOOST}× FASTER
-          </div>
-        ) : (
-          <form onSubmit={submitGuess} className="flex gap-2 items-center font-mono">
-            <input
-              value={guess}
-              onChange={e => { setGuess(e.target.value); setGuessState('none'); }}
-              placeholder="name this flower"
-              autoComplete="off"
-              spellCheck={false}
-              className={`px-3 py-2 border-2 ${guessState === 'wrong' ? 'border-red-500' : 'border-black'}`}
-            />
-            <button type="submit" className="px-4 py-2 border-2 border-black hover:bg-gray-100">GUESS</button>
-            {guessState === 'wrong' && <span className="text-red-600">NOPE</span>}
-          </form>
-        )
-      )}
+        <div className="flex gap-4 justify-end">
+          <button
+            onClick={resetGame}
+            className="px-4 py-2 font-mono border-2 border-black hover:bg-gray-100"
+          >
+            RESET
+          </button>
+          <button
+            onClick={() => setIsDarkMode(prev => !prev)}
+            className="px-4 py-2 font-mono border-2 bg-black text-white hover:bg-gray-900"
+          >
+            DARK MODE
+          </button>
+        </div>
+      </div>
     </div>
   );
 };
