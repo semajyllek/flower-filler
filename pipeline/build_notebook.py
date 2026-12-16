@@ -98,7 +98,8 @@ res_path = f'{WORK}/results.jsonl'
 done = set()
 if os.path.exists(res_path):
     for l in open(res_path):
-        r = json.loads(l)
+        try: r = json.loads(l)
+        except ValueError: continue    # line cut off by a disconnect: that image is redone
         if not any(str(f).startswith('error') for f in r.get('fails', [])): done.add(r['id'])
 order = IDS[:]; random.Random(0).shuffle(order)
 todo = [i for i in order[:LIMIT] if i not in done]
@@ -113,14 +114,20 @@ with open(res_path, 'a') as out:
         if m is not None:
             Image.fromarray(m.astype(np.uint8) * 255).save(f'{WORK}/masks/{i}.png')
         out.write(json.dumps(dict(id=i, cls=int(labels[int(i) - 1]), accepted=m is not None, **q)) + '\\n')
+        out.flush()                    # each result reaches Drive right away
         if n % 100 == 0:
-            out.flush(); print(n, f'{(time.time()-t0)/max(n,1):.2f}s/img')
+            print(n, f'{(time.time()-t0)/max(n,1):.2f}s/img')
 """)
 
 code("""
 # Review: accepted flowers, best first. Note any bad ids in REJECT below.
 import pandas as pd
-df = pd.read_json(res_path, lines=True, dtype={'id': str})
+def _rows(path):
+    for l in open(path):
+        try: yield json.loads(l)
+        except ValueError: pass        # skip a line cut off by a disconnect
+import json
+df = pd.DataFrame(list(_rows(res_path))).astype({'id': str})
 df = df.drop_duplicates('id', keep='last')     # retried errors append a newer row
 print(df.accepted.mean().round(3), 'accepted;  reject reasons:',
       df[~df.accepted].fails.explode().value_counts().head(8).to_dict())
