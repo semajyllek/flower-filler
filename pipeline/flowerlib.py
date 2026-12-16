@@ -283,22 +283,23 @@ class Models:
         from transformers import AutoModelForImageSegmentation
         self.torch, self.dev, self.detector, self.sam2_id = torch, device, detector, sam2_id
         self._s2 = None
+        F32 = torch.float32  # transformers v5 loads checkpoint dtype by default (BiRefNet is fp16)
         if detector == 'sam3':
             from transformers import Sam3Model, Sam3Processor
-            self.s3 = Sam3Model.from_pretrained('facebook/sam3').to(device).eval()
+            self.s3 = Sam3Model.from_pretrained('facebook/sam3', dtype=F32).to(device).eval()
             self.s3p = Sam3Processor.from_pretrained('facebook/sam3')
         else:
             from transformers import AutoProcessor, AutoModelForZeroShotObjectDetection
             gid = 'IDEA-Research/grounding-dino-base'
-            self.gd = AutoModelForZeroShotObjectDetection.from_pretrained(gid).to(device).eval()
+            self.gd = AutoModelForZeroShotObjectDetection.from_pretrained(gid, dtype=F32).to(device).eval()
             self.gdp = AutoProcessor.from_pretrained(gid)
         self.bir = AutoModelForImageSegmentation.from_pretrained(
-            'ZhengPeng7/BiRefNet', trust_remote_code=True).to(device).float().eval()
+            'ZhengPeng7/BiRefNet', trust_remote_code=True, dtype=F32).to(device).float().eval()
 
     def sam2(self):
         if self._s2 is None:
             from transformers import Sam2Model, Sam2Processor
-            self._s2 = (Sam2Model.from_pretrained(self.sam2_id).to(self.dev).eval(),
+            self._s2 = (Sam2Model.from_pretrained(self.sam2_id, dtype=self.torch.float32).to(self.dev).eval(),
                         Sam2Processor.from_pretrained(self.sam2_id))
         return self._s2
 
