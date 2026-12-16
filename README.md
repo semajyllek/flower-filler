@@ -1,12 +1,12 @@
-# Flower Filler Game
+# Sticky Flower Filler
 
-![Flower Filler](demo.png)
+![Sticky Flower Filler](demo.png)
 
 A browser-based flower filling game where you drop colored droplets to fill in flower outlines. Fill the flower to 90% to reveal the original image!
 
 ## Play the Game
 
-🌸 [Play Flower Filler](https://semajyllek.github.io/flower-filler)
+🌸 [Play Sticky Flower Filler](https://semajyllek.github.io/sticky-flower-filler)
 
 ## How to Play
 

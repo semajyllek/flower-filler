@@ -1,4 +1,4 @@
-"""flowerlib: single-flower outline extraction + game export for Flower Filler.
+"""flowerlib: single-flower outline extraction + game export for Sticky Flower Filler.
 
 Geometry/export/quality functions need only numpy, opencv, shapely, pillow.
 Model wrappers (Models, finetune_sam2) import torch/transformers lazily.

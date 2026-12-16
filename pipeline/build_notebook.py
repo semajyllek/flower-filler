@@ -11,7 +11,7 @@ md = lambda s: cells.append(dict(cell_type='markdown', metadata={}, source=s.str
 code = lambda s: cells.append(dict(cell_type='code', metadata={}, execution_count=None, outputs=[], source=s.strip()))
 
 md("""
-# Flower Filler: single-flower outlines v2
+# Sticky Flower Filler: single-flower outlines v2
 
 **Part 1: build outlines.** For each Oxford-102 photo (the source of the current 500), generate candidate masks with
 **SAM 3** (text prompt "flower"; or Grounding DINO + SAM 2.1 as an ungated fallback). Add Oxford's own segmentation when it
