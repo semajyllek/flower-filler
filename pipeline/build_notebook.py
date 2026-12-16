@@ -24,12 +24,13 @@ Export writes a **pre-aligned 800x600 reveal image** plus an outline in the same
 Fine-tune SAM 2.1's mask decoder on (photo, jittered box) to mask, measure IoU against zero-shot, then run it on your
 iNaturalist/PlantNet boxes.
 
-Colab secrets needed (key icon on the left): `HF_TOKEN` (accept the terms at huggingface.co/facebook/sam3 first),
-`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (upload only). Output goes to a **new** S3 prefix, so the live game is untouched.
+Colab secret needed (key icon on the left): `HF_TOKEN`. Accept the terms at huggingface.co/facebook/sam3 first.
+Work files and the final export live on your Google Drive (`MyDrive/flower_work`). The export is a zip you unzip into
+the repo at `public/flowers/`, giving `public/flowers/v2/...`. Commit and push; the game on GitHub Pages serves it.
 """)
 
 code("""
-!pip -q install -U "transformers>=5" accelerate boto3 shapely opencv-python-headless timm kornia einops scipy
+!pip -q install -U "transformers>=5" accelerate shapely opencv-python-headless timm kornia einops scipy
 import os, torch
 from google.colab import userdata
 assert torch.cuda.is_available(), 'Runtime > Change runtime type > GPU'
@@ -41,7 +42,6 @@ from google.colab import drive
 drive.mount('/content/drive')
 WORK = '/content/drive/MyDrive/flower_work'   # results, masks, fine-tuned model: survive disconnects
 os.makedirs(WORK, exist_ok=True)
-BUCKET, PREFIX = 'flower-filler-bucket', 'flower_dataset/v2'
 DETECTOR = 'sam3'                # or 'gdino' if SAM 3 access isn't granted / misbehaves
 MAX_PER_SPECIES = 60             # keep variety: cap accepted flowers per Oxford class
 LIMIT = 2000                     # images to process (random order); you need hundreds of good ones, not all 8,189
@@ -144,13 +144,15 @@ print(len(final), 'flowers to export')
 """)
 
 code("""
-# Export: renumber 0..N-1, write outline JSON + 800x600 reveal + canvas mask, upload to a NEW prefix.
-import boto3, io
-s3 = boto3.client('s3', region_name='us-west-2',
-                  aws_access_key_id=userdata.get('AWS_ACCESS_KEY_ID'),
-                  aws_secret_access_key=userdata.get('AWS_SECRET_ACCESS_KEY'))
-def put(key, body, ctype):
-    s3.put_object(Bucket=BUCKET, Key=f'{PREFIX}/{key}', Body=body, ContentType=ctype)
+# Export: renumber 0..N-1; write outline JSON + 800x600 reveal + canvas mask to Drive, then zip.
+# Unzip flowers_v2.zip into the repo's public/flowers/ (giving public/flowers/v2/manifest.json etc.),
+# commit and push; GitHub Pages then serves them and the game switches to them.
+import shutil
+EXPORT = f'{WORK}/export'
+OUT = f'{EXPORT}/v2'
+shutil.rmtree(OUT, ignore_errors=True)
+for d in ('outlines', 'reveals', 'masks'):
+    os.makedirs(f'{OUT}/{d}')
 
 manifest = []
 for n, r in enumerate(final.itertuples()):
@@ -161,17 +163,20 @@ for n, r in enumerate(final.itertuples()):
         continue
     data, reveal, cmask = rec
     k = f'{len(manifest):08d}'
-    put(f'outlines/flower_{k}.json', json.dumps(data), 'application/json')
-    b = io.BytesIO(); reveal.save(b, 'JPEG', quality=90); put(f'reveals/flower_{k}.jpg', b.getvalue(), 'image/jpeg')
-    b = io.BytesIO(); cmask.save(b, 'PNG'); put(f'masks/flower_{k}.png', b.getvalue(), 'image/png')
+    with open(f'{OUT}/outlines/flower_{k}.json', 'w') as f:
+        json.dump(data, f)
+    reveal.save(f'{OUT}/reveals/flower_{k}.jpg', 'JPEG', quality=85)
+    cmask.convert('L').save(f'{OUT}/masks/flower_{k}.png', optimize=True)
     manifest.append(dict(index=k, source=f'oxford102/{r.id}', cls=int(r.cls), score=round(r.score, 4)))
     if n % 200 == 0: print(n)
-put('manifest.json', json.dumps(dict(count=len(manifest), canvas=[800, 600], items=manifest)), 'application/json')
-print('uploaded', len(manifest), f'to s3://{BUCKET}/{PREFIX}/')
-# the game fetches anonymously: confirm the bucket policy makes the new prefix public
-import requests
-u = f'https://{BUCKET}.s3.us-west-2.amazonaws.com/{PREFIX}/outlines/flower_00000000.json'
-print(u, requests.get(u).status_code, '(200 = public; 403 = extend the bucket policy to this prefix)')
+with open(f'{OUT}/manifest.json', 'w') as f:
+    json.dump(dict(count=len(manifest), canvas=[800, 600], items=manifest), f)
+
+zip_path = shutil.make_archive(f'{WORK}/flowers_v2', 'zip', EXPORT, 'v2')
+mb = sum(os.path.getsize(os.path.join(d, x)) for d, _, fs in os.walk(OUT) for x in fs) / 1e6
+print(f'{len(manifest)} flowers, {mb:.0f} MB -> {zip_path}')
+if mb > 300:
+    print('That is a lot for a git repo: lower MAX_PER_SPECIES or add more REJECTs and re-export.')
 """)
 
 md("""
