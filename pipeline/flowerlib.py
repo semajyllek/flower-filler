@@ -293,7 +293,7 @@ class Models:
             self.gd = AutoModelForZeroShotObjectDetection.from_pretrained(gid).to(device).eval()
             self.gdp = AutoProcessor.from_pretrained(gid)
         self.bir = AutoModelForImageSegmentation.from_pretrained(
-            'ZhengPeng7/BiRefNet', trust_remote_code=True).to(device).eval()
+            'ZhengPeng7/BiRefNet', trust_remote_code=True).to(device).float().eval()
 
     def sam2(self):
         if self._s2 is None:
@@ -350,7 +350,8 @@ class Models:
         tf = transforms.Compose([transforms.Resize((1024, 1024)), transforms.ToTensor(),
                                  transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
         with torch.no_grad():
-            pred = self.bir(tf(crop).unsqueeze(0).to(self.dev))[-1].sigmoid().float().cpu()[0, 0].numpy()
+            x = tf(crop).unsqueeze(0).to(self.dev, next(self.bir.parameters()).dtype)
+            pred = self.bir(x)[-1].sigmoid().float().cpu()[0, 0].numpy()
         out = np.zeros((H, W), bool)
         out[c[1]:c[3], c[0]:c[2]] = cv2.resize(pred, crop.size) > 0.5
         return out
