@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import p5 from 'p5';
 import { Droplet, OutlineData } from './types';
-import { P5Renderer, photoRect } from './P5Renderer';
+import { P5Renderer } from './P5Renderer';
 import { calculateFillPercentage } from './physics/utils/calculations';
 import { isPointInsidePolygon } from './physics/utils/polygon';
 import { fetchRandomFlower } from './flowerSource';
@@ -218,10 +218,9 @@ const FlowerGame: React.FC = () => {
           {hasWon && flowerName && (
             <div
               className="absolute pointer-events-none flower-name"
-              style={{ left: (outlineData ? photoRect(outlineData)[0] : 0) + 20,
-                       top: (outlineData ? photoRect(outlineData)[1] : 0) + 10,
+              style={{ left: 20, top: 10,
                        fontFamily: "'Chopin Script', cursive", fontSize: 52, color: '#fff',
-                       textShadow: '0 1px 4px rgba(0,0,0,0.65)' }}
+                       textShadow: '0 0 6px rgba(0,0,0,0.8), 0 1px 2px rgba(0,0,0,0.9)' }}
             >
               {flowerName.replace(/(^|[\s-])(\w)/g, (_, sep, c) => sep + c.toUpperCase())}
             </div>
