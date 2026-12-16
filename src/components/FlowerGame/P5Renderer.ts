@@ -4,6 +4,9 @@ import { handleDropletCollision, handleWallCollision, applyPhysics } from './phy
 
 export class P5Renderer {
   private backgroundImage: p5.Image | null = null;
+  private flowerCutout: p5.Image | null = null;   // v2: photo with alpha = flower mask
+  private imageLoadedAt = 0;
+  private winTime = 0;
   private lastUpdateTime: number;
   private hasWon: boolean = false;
   private isDarkMode: boolean = false;
@@ -17,14 +20,44 @@ export class P5Renderer {
     this.lastUpdateTime = p.millis();
   }
 
-  loadImage(imageUrl: string) {
+  loadImage(imageUrl: string, maskUrl?: string) {
     this.p.loadImage(imageUrl, (img) => {
       this.backgroundImage = img;
+      this.imageLoadedAt = this.p.millis();
+      if (maskUrl) {
+        this.p.loadImage(maskUrl, (mask) => {
+          this.flowerCutout = this.makeCutout(img, mask);
+        });
+      }
     });
   }
 
+  // The mask PNG is greyscale with no alpha, so copy its brightness into the photo's alpha.
+  private makeCutout(img: p5.Image, mask: p5.Image): p5.Image {
+    const w = 800, h = 600;
+    const out = this.p.createImage(w, h);
+    out.copy(img, 0, 0, img.width, img.height, 0, 0, w, h);
+    const m = this.p.createImage(w, h);
+    m.copy(mask, 0, 0, mask.width, mask.height, 0, 0, w, h);
+    out.loadPixels();
+    m.loadPixels();
+    for (let i = 0; i < out.pixels.length; i += 4) {
+      out.pixels[i + 3] = m.pixels[i];
+    }
+    out.updatePixels();
+    return out;
+  }
+
   setWinState(hasWon: boolean) {
+    if (hasWon && !this.hasWon) this.winTime = this.p.millis();
     this.hasWon = hasWon;
+  }
+
+  // 0 -> 1 over `ms` after the win (and after the photo has loaded)
+  private revealProgress(ms = 1200) {
+    if (!this.hasWon) return 0;
+    const start = Math.max(this.winTime, this.imageLoadedAt);
+    return Math.min(1, Math.max(0, (this.p.millis() - start) / ms));
   }
 
   setDarkMode(isDarkMode: boolean) {
@@ -46,13 +79,6 @@ export class P5Renderer {
     this.p.stroke(strokeColor);
     this.p.strokeWeight(2);
     this.p.noFill();
-    
-    // Debug logging
-    console.log('Drawing outline:', {
-      vertices: this.outlineData.vertices,
-      strokeColor,
-      isDarkMode: this.isDarkMode
-    });
     
     this.p.beginShape();
     for (let vertex of this.outlineData.vertices) {
@@ -86,14 +112,26 @@ export class P5Renderer {
     // Clear background
     this.p.background(this.isDarkMode ? 0 : 240);
 
-    // Only draw image if we've won
+    // On a win, fade the photo in. With a v2 mask, the surroundings stay dimmed and the
+    // flower itself is shown at full strength inside its outline, so the match is obvious.
+    const reveal = this.revealProgress();
     if (this.hasWon && this.backgroundImage) {
-      this.p.image(this.backgroundImage, 0, 0, 800, 600);
+      this.p.push();
+      if (this.flowerCutout) {
+        this.p.tint(255, 255 * reveal * 0.35);
+        this.p.image(this.backgroundImage, 0, 0, 800, 600);
+        this.p.tint(255, 255 * reveal);
+        this.p.image(this.flowerCutout, 0, 0, 800, 600);
+      } else {
+        this.p.tint(255, 255 * reveal);
+        this.p.image(this.backgroundImage, 0, 0, 800, 600);
+      }
+      this.p.pop();
     }
 
     // Draw game elements
     this.drawOutline();
-    this.drawSpout();
+    if (!this.hasWon) this.drawSpout();
 
     // Update and draw droplets
     const currentTime = this.p.millis();
@@ -108,7 +146,11 @@ export class P5Renderer {
       }
       handleWallCollision(droplet, this.outlineData.vertices);
 
-      this.p.fill(droplet.color);
+      // droplets fade out as the photo fades in, so they don't cover the flower
+      if (reveal >= 1) return;
+      const c = this.p.color(droplet.color);
+      c.setAlpha(this.p.alpha(droplet.color) * (1 - reveal));
+      this.p.fill(c);
       this.p.noStroke();
       this.p.circle(droplet.x, droplet.y, droplet.size);
     });

@@ -25,4 +25,9 @@ export interface OutlineData {
     maxY: number;
   };
   area: number;
+  // v2 outlines (pipeline/flowerlib.py): vertices are in the same 800x600 space as the reveal image
+  originalWidth?: number;
+  originalHeight?: number;
+  imageTransform?: { scale: number; tx: number; ty: number };
+  version?: number;
 }
